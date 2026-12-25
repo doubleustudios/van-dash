@@ -74,18 +74,23 @@ export const drawnRunner = (page: Page) =>
 
 /**
  * Plays from where the runner is to the rainbow, calling `jump` a little
- * before everything in the way. `jump` is a real key, click or tap.
+ * before everything in the way, and again after a bump. `jump` is a real key,
+ * click or tap. With no graphics card the game runs slowly, so this waits for
+ * the rainbow and not for a time.
  */
 export async function playToTheRainbow(page: Page, jump: () => Promise<void>): Promise<void> {
-  for (const edge of edgesOf(LEVEL)) {
-    await page.waitForFunction(
-      (near) => {
+  const next = async () => {
+    const seen = await page.waitForFunction(
+      (edges) => {
         const { round } = (window as unknown as TestWindow).__test.game.scene.getScene('play');
-        return round.onGround && round.x > near;
+        if (round.phase === 'cheering' || round.phase === 'over') return 'rainbow';
+        const near = edges.some((edge) => edge > round.x && edge - round.x < 140);
+        return round.phase === 'running' && round.onGround && near ? 'jump' : false;
       },
-      edge - 140,
+      edgesOf(LEVEL),
       { timeout: 60_000 },
     );
-    await jump();
-  }
+    return seen.jsonValue();
+  };
+  while ((await next()) === 'jump') await jump();
 }

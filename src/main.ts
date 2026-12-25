@@ -118,6 +118,8 @@ function showEnd({ score, bumps }: Round): void {
   save.update((progress) => addRound(progress, score));
 
   screens.show(() => {
+    // The end screen covers it, so there is no need to go on drawing it.
+    game!.scene.stop(PLAY);
     const screen = endScreen(ending, {
       readAloud,
       onPlayAgain: showPlay,
