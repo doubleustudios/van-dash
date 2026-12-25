@@ -129,6 +129,16 @@ describe('the level', () => {
     }
   });
 
+  it.each([0, 1, 2, 3, 4])('can be finished on a slow screen when each press arrives %i frames late', (late) => {
+    const coming: boolean[] = Array.from({ length: late }, () => false);
+    // 50 ms is the longest step the scene ever takes.
+    const press = (round: Round) => {
+      coming.push(jumpsAt(140)(round) && !coming.includes(true));
+      return coming.shift()!;
+    };
+    expect(play(LEVEL, press, isOver, 50).round).toMatchObject({ phase: 'over', bumps: 0 });
+  });
+
   it('is finished in the end by someone who presses again and again', () => {
     let presses = 0;
     // Presses at changing times, as a child does.

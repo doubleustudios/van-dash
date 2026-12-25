@@ -121,17 +121,25 @@ export function flag(scene: Phaser.Scene) {
   return { stand: scene.add.container(0, 0, [pole, cloth]), cloth };
 }
 
+/**
+ * Each colour is a thin band and not a circle or an arc, which Phaser works out
+ * for every pixel of the square around it. Five of those slow the end of the run by a third.
+ */
 export function rainbow(scene: Phaser.Scene) {
   const drawing = scene.add.graphics();
-  const band = 30;
-  const arc = (radius: number, width: number, color: number) => {
-    drawing.lineStyle(width, color).beginPath();
-    drawing.arc(0, 0, radius, Math.PI, Math.PI * 2).strokePath();
+  const outer = 335;
+  const wide = 30;
+  const band = (from: number, to: number, color: number) => {
+    const arc = (radius: number) =>
+      Array.from({ length: 49 }, (_, step) => {
+        const angle = Math.PI * (1 + step / 48);
+        return new Phaser.Math.Vector2(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      });
+    drawing.fillStyle(color).fillPoints([...arc(from), ...arc(to).reverse()], true);
   };
-  const outer = 320;
-  const middle = outer - (band * (paper.rainbow.length - 1)) / 2;
-  arc(middle, band * paper.rainbow.length + EDGE * 2, paper.edge);
-  paper.rainbow.forEach((color, index) => arc(outer - index * band, band + 1, color));
+  const inner = outer - wide * paper.rainbow.length;
+  band(outer + EDGE, inner - EDGE, paper.edge);
+  paper.rainbow.forEach((color, index) => band(outer - index * wide, outer - (index + 1) * wide, color));
   return drawing;
 }
 
