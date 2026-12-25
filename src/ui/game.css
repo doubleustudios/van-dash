@@ -1,6 +1,10 @@
 /* This game's own screens. Shared parts are styled in src/kit/kit.css, and
    colours and type sizes come from src/theme.ts. */
 
+:root {
+  --score-icon: var(--color-gem);
+}
+
 .title-screen,
 .end-screen {
   position: absolute;
@@ -8,28 +12,92 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 30px;
+  gap: 24px;
   background: var(--color-background);
   color: var(--color-panel);
   text-align: center;
 }
 
-.title-screen > .icon {
-  margin-bottom: -10px;
-  color: var(--color-highlight);
-  font-size: calc(var(--font-size-title) * 1.25);
-}
-
 .title-screen .button-go {
   min-width: 320px;
-  min-height: 116px;
+  min-height: 112px;
   font-size: calc(var(--font-size-button) * 1.4);
 }
 
 .title-screen .best {
+  margin-left: 12px;
   color: var(--color-highlight);
   font-weight: 600;
 }
+
+/* Who to be */
+
+.runner-picker {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0 8px;
+}
+
+.runner-card {
+  /* The picked one stands out by being light, big and raised. */
+  --face: color-mix(in srgb, var(--color-panel), var(--color-background) 22%);
+  --edge: color-mix(in srgb, var(--face), var(--color-ink) 45%);
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 138px;
+  min-height: 190px;
+  padding: 14px 4px 10px;
+  font-size: var(--font-size-small);
+  line-height: 1.05;
+}
+
+.runner-picture {
+  width: 104px;
+  height: 104px;
+  pointer-events: none;
+}
+
+.runner-card span {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.runner-card[aria-pressed='true'] {
+  --face: var(--color-panel);
+  outline: 7px solid var(--color-go);
+  outline-offset: -2px;
+}
+
+.runner-card[aria-pressed='true'] .runner-picture {
+  transform: scale(1.14);
+}
+
+.runner-card:focus-visible {
+  z-index: 1;
+  outline: 7px solid var(--color-highlight);
+  outline-offset: 5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .runner-card[aria-pressed='true'] .runner-picture {
+    animation: runner-hop calc(var(--motion-screen-ms) * 2) ease-in-out infinite;
+  }
+}
+
+@keyframes runner-hop {
+  0%,
+  100% {
+    transform: scale(1.18, 1.08);
+  }
+
+  50% {
+    transform: translateY(-9px) scale(1.12, 1.17);
+  }
+}
+
+/* The end */
 
 .end-screen .panel {
   min-width: 760px;
@@ -44,11 +112,24 @@
   line-height: 1;
 }
 
-.end-score .icon {
-  color: color-mix(in srgb, var(--color-highlight), var(--color-ink) 12%);
+.end-score .runner-picture {
+  width: 120px;
+  height: 120px;
+  margin-right: 18px;
 }
 
+.end-score .icon {
+  color: var(--color-gem);
+}
+
+/* Over the game */
+
 .hud {
+  position: absolute;
+  inset: 0;
+}
+
+.hud-bar {
   position: absolute;
   inset: 24px 132px auto 24px;
   display: flex;
@@ -59,4 +140,13 @@
 
 .hud .progress {
   max-width: 480px;
+}
+
+.hint {
+  position: absolute;
+  inset: auto 0 36px;
+  color: var(--color-panel);
+  font-size: var(--font-size-button);
+  font-weight: 600;
+  text-align: center;
 }

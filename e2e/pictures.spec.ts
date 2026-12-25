@@ -10,14 +10,15 @@ test('pictures of every screen', async ({ page, site }) => {
   await expect(named(page, words.play)).toBeVisible();
   await picture('1-title');
   await openAndPlay(page, site);
-  await page.mouse.move(500, 500);
-  await page.waitForTimeout(4000);
+  await page.waitForTimeout(2300);
+  await page.mouse.click(500, 500);
+  await page.waitForTimeout(300);
   await picture('2-playing');
   await named(page, words.pause).click();
   await page.waitForTimeout(400);
   await picture('3-paused');
   await named(page, words.carryOn).click();
-  await finishRound(page, game.losingScore);
+  await finishRound(page, game.lowScore);
   await expect(named(page, words.bonus)).toBeVisible();
   await settled(page);
   await picture('4-end');

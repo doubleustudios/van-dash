@@ -15,6 +15,7 @@ const PATHS = {
   star: '<path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8L12 3Z" fill="currentColor"/>',
   heart: '<path d="M12 20C5 15.2 3 11.8 3 8.800A4.8 4.8 0 0 1 12 6.600a4.8 4.8 0 0 1 9 2.200c0 3-2 6.4-9 11.200Z" fill="currentColor"/>',
   coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/>',
+  gem: '<path d="M7 4.5h10l4 5.500L12 20.500 3 10l4-5.500Z" fill="currentColor"/>',
   fish: '<path d="M2.5 12c2.6-4.4 6-6.2 9.4-6.2 2.6 0 4.7 1.4 6 3.4L22 6v12l-4.1-3.2c-1.3 2-3.4 3.4-6 3.4-3.4 0-6.8-1.8-9.4-6.200Z" fill="currentColor"/>',
 } as const;
 

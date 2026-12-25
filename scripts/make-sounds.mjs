@@ -1,4 +1,4 @@
-// Makes the starter's four sound effects from plain maths, so nobody else's
+// Makes the game's sound effects from plain maths, so nobody else's
 // recordings are in the game. Run it again after a change: npm run sounds
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -10,6 +10,7 @@ const note = (at, hz, length, volume = 0.5, slideTo = hz) => ({ at, hz, length, 
 
 const sounds = {
   tap: [note(0, 520, 0.07, 0.45, 380)],
+  jump: [note(0, 330, 0.16, 0.4, 700)],
   collect: [note(0, 988, 0.09, 0.4), note(0.07, 1319, 0.22, 0.45)],
   win: [
     note(0, 523, 0.18),
