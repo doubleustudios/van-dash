@@ -1,29 +1,26 @@
 import type { Page } from '@playwright/test';
 import { gameConfig } from '../src/game.config.ts';
-import { RULES } from '../src/logic/catch.ts';
-import type { Progress } from '../src/logic/progress.ts';
+import { RULES, type Round } from '../src/logic/dash.ts';
+import { edgesOf, LEVEL } from '../src/logic/level.ts';
 import type { PlayScene } from '../src/scenes/play-scene.ts';
 import { theme } from '../src/theme.ts';
 import { words } from '../src/ui/words.ts';
 
 /**
- * What the browser tests need to know about this game. A new game changes this
- * file and play.spec.ts; the other tests are about the shared parts and stay
- * as they are.
+ * What the browser tests need to know about this game. The rules are in
+ * play.spec.ts and ipad.spec.ts; the other tests are about the shared parts.
  */
 export const game = {
   ...gameConfig,
-  /** A score that wins, and one that does not. */
-  winningScore: RULES.goal + 1,
-  losingScore: RULES.goal - 2,
+  /** Two scores to finish with. Every round is won. */
+  highScore: 21,
+  lowScore: 8,
   /** Words on the title screen that the test of new versions can change. */
   titleWords: words.howToPlay,
   /** What the end screen says about a score. */
-  scoreWords: (score: number) => words.caught(score),
-  /** Part of the player drawn in the primary colour, from the player's middle. */
-  primarySpot: { x: 0, y: RULES.player.y + 20 },
-  /** What the save holds after one round. */
-  saved: (score: number): Progress => ({ bestScore: score, roundsPlayed: 1 }),
+  scoreWords: (score: number) => words.found(score),
+  /** A place on the path, which is drawn in the primary colour. */
+  primarySpot: { x: 100, y: 708 },
   primary: theme.colors.primary,
 } as const;
 
@@ -40,17 +37,55 @@ export const round = (page: Page) =>
 export const isPaused = (page: Page) =>
   page.evaluate(() => (window as unknown as TestWindow).__test.game.scene.isPaused('play'));
 
+/** Puts the runner on the path at `x`, with anything else about the round. */
+export const putRunner = (page: Page, x: number, more: Partial<Round> = {}) =>
+  page.evaluate(
+    (values) => {
+      const scene = (window as unknown as TestWindow).__test.game.scene.getScene('play');
+      scene.round = { ...scene.round, phase: 'running', phaseMs: 0, height: 0, rise: 0, onGround: true, ...values };
+    },
+    { x, ...more },
+  );
+
+/** Puts the runner one step from the rainbow. */
+export const reachRainbow = (page: Page) =>
+  putRunner(page, LEVEL.length - 10, { flag: LEVEL.flags.length - 1 });
+
 /** Skips to the last moment of the round, with this score. */
 export const finishRound = (page: Page, score: number) =>
-  page.evaluate((points) => {
-    const scene = (window as unknown as TestWindow).__test.game.scene.getScene('play');
-    scene.round = { ...scene.round, score: points, timeLeftMs: 60, stars: [] };
-  }, score);
+  putRunner(page, LEVEL.length + 500, { score, phase: 'cheering', phaseMs: RULES.cheerMs - 60 });
 
-/** Puts the player one moment away from the first point. */
-export const earnPoint = (page: Page) =>
+/** Puts the runner one moment away from the first gem, with none found and no others left. */
+export const earnPoint = (page: Page) => {
+  const [first, ...others] = LEVEL.gems;
+  return putRunner(page, first!.x - 100, { score: 0, flag: 0, found: others.map(({ id }) => id) });
+};
+
+/** Puts the runner one moment away from a plant. */
+export const bumpIntoPlant = (page: Page) => putRunner(page, LEVEL.plants[0]!.x - 100, { flag: 0 });
+
+/** Whose picture the scene is showing. */
+export const drawnRunner = (page: Page) =>
   page.evaluate(() => {
     const scene = (window as unknown as TestWindow).__test.game.scene.getScene('play');
-    const star = { id: 10_000 + scene.round.nextId, x: scene.round.playerX, y: 500, speed: 300 };
-    scene.round = { ...scene.round, score: 0, stars: [star], nextStarMs: 60_000 };
+    const holders = scene.children.list as unknown as { list?: { type: string; texture: { key: string } }[] }[];
+    return holders.flatMap(({ list }) => list ?? []).find(({ type }) => type === 'Image')?.texture.key.split('@')[0];
   });
+
+/**
+ * Plays from where the runner is to the rainbow, calling `jump` a little
+ * before everything in the way. `jump` is a real key, click or tap.
+ */
+export async function playToTheRainbow(page: Page, jump: () => Promise<void>): Promise<void> {
+  for (const edge of edgesOf(LEVEL)) {
+    await page.waitForFunction(
+      (near) => {
+        const { round } = (window as unknown as TestWindow).__test.game.scene.getScene('play');
+        return round.onGround && round.x > near;
+      },
+      edge - 140,
+      { timeout: 60_000 },
+    );
+    await jump();
+  }
+}

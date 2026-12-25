@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { words } from '../src/ui/words.ts';
-import { earnPoint, finishRound, game, isPaused, round } from './game.ts';
+import { earnPoint, finishRound, game, isPaused, playToTheRainbow, round } from './game.ts';
 import { expect, named, settled, test } from './site.ts';
 
 const turn = async (page: Page) => {
@@ -10,25 +10,34 @@ const turn = async (page: Page) => {
 
 test('can be played with only touch', async ({ page, site }) => {
   await page.goto(site.url('my-game'));
+  await named(page, words.runners['splash-kid']).tap();
+  await expect(named(page, words.runners['splash-kid'])).toHaveAttribute('aria-pressed', 'true');
   await named(page, words.play).tap();
   await expect(named(page, words.pause)).toBeVisible();
   await settled(page);
 
-  const box = (await page.locator('canvas').boundingBox())!;
-  const unit = box.width / 1280;
-  await page.touchscreen.tap(box.x + 300 * unit, box.y + 500 * unit);
-  await expect.poll(async () => Math.abs((await round(page)).playerX - 300)).toBeLessThan(3);
+  await page.touchscreen.tap(700, 400);
+  await expect.poll(async () => (await round(page)).jumps).toBe(1);
   await earnPoint(page);
   await expect(page.getByRole('img', { name: `${words.score}: 1` })).toBeVisible();
 
   await named(page, words.pause).tap();
   await expect(page.getByRole('dialog', { name: words.paused })).toBeVisible();
   await named(page, words.carryOn).tap();
-  await finishRound(page, game.winningScore);
+  await finishRound(page, game.highScore);
   await expect(page.getByRole('heading', { name: words.won })).toBeVisible();
   await settled(page);
   await named(page, words.playAgain).tap();
   await expect(named(page, words.pause)).toBeVisible();
+});
+
+test('the whole level can be finished with only taps', async ({ page, site }) => {
+  test.setTimeout(240_000);
+  await page.goto(site.url('my-game'));
+  await named(page, words.play).tap();
+  await expect(named(page, words.pause)).toBeVisible();
+  await playToTheRainbow(page, () => page.touchscreen.tap(400, 300));
+  await expect(page.getByRole('heading', { name: words.won })).toBeVisible();
 });
 
 test('asks to be turned when held upright, and carries on where it was', async ({ page, site }) => {
@@ -48,7 +57,7 @@ test('asks to be turned when held upright, and carries on where it was', async (
 
   await turn(page);
   await expect(message).toBeHidden();
-  await expect.poll(async () => (await round(page)).timeLeftMs).toBeLessThan(before.timeLeftMs);
+  await expect.poll(async () => (await round(page)).x).toBeGreaterThan(before.x);
   expect(await isPaused(page)).toBe(false);
 });
 

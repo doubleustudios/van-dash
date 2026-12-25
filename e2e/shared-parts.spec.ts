@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { progressSave } from '../src/logic/progress.ts';
 import { theme } from '../src/theme.ts';
 import { words } from '../src/ui/words.ts';
-import { earnPoint, finishRound, game } from './game.ts';
+import { bumpIntoPlant, earnPoint, finishRound, game, reachRainbow, round } from './game.ts';
 import { expect, named, openAndPlay, settled, test } from './site.ts';
 
 const SAVE = `${game.id}.save`;
@@ -19,20 +19,19 @@ test.describe('saving', () => {
 
   test('the best score is there after closing and opening the browser', async ({ page, site, browser }) => {
     await openAndPlay(page, site);
-    await finishRound(page, game.winningScore);
+    await finishRound(page, game.highScore);
     await expect(page.getByText(words.newBest)).toBeVisible();
 
     const later = await browser.newContext({ storageState: await page.context().storageState() });
     const again = await later.newPage();
     await again.goto(site.url('my-game'));
-    await expect(again.getByText(words.best(game.winningScore))).toBeVisible();
+    await expect(again.getByText(words.best(game.highScore))).toBeVisible();
     await later.close();
   });
 
   test('a save from an older version is upgraded', async ({ page, site }) => {
     test.skip(progressSave.version === 1, 'This game has only ever had one version of its save.');
-    // The first version of the sample's save. A new game puts its own here.
-    await put(page, JSON.stringify({ version: 1, data: { best: 9 } }));
+    await put(page, JSON.stringify({ version: 1, data: { bestScore: 9, roundsPlayed: 1, runner: 'zappit' } }));
     await page.goto(site.url('my-game'));
     await expect(page.getByText(words.best(9))).toBeVisible();
     const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), SAVE);
@@ -60,7 +59,7 @@ test.describe('saving', () => {
     await named(page, words.play).click();
     await expect(named(page, words.pause)).toBeVisible();
     await settled(page);
-    await finishRound(page, game.winningScore);
+    await finishRound(page, game.highScore);
     await expect(page.getByRole('heading', { name: words.won })).toBeVisible();
   });
 });
@@ -88,26 +87,28 @@ test.describe('sound', () => {
   const volume = (page: Page) =>
     page.evaluate(() => (window as unknown as { volumes: GainNode[] }).volumes[0]!.gain.value);
 
-  test('tap, collect, win and lose each sound different', async ({ page, site }) => {
+  test('tap, collect, bump, jump and win each sound different', async ({ page, site }) => {
     await listen(page);
     await openAndPlay(page, site);
     const [tap] = await heard(page);
     await earnPoint(page);
     await expect(page.getByRole('img', { name: `${words.score}: 1` })).toBeVisible();
     const [collect] = await heard(page);
-    await finishRound(page, game.winningScore);
-    await expect(named(page, words.playAgain)).toBeVisible();
-    const [win] = await heard(page);
-    await settled(page);
-    await named(page, words.playAgain).click();
-    await expect(named(page, words.pause)).toBeVisible();
-    await settled(page);
-    await heard(page);
-    await finishRound(page, game.losingScore);
-    await expect(named(page, words.playAgain)).toBeVisible();
-    const [lose] = await heard(page);
-    for (const sound of [tap, collect, win, lose]) expect(sound).toBeGreaterThan(0);
-    expect(new Set([tap, collect, win, lose]).size).toBe(4);
+    await bumpIntoPlant(page);
+    const next = async () => {
+      let first: number | undefined;
+      await expect.poll(async () => (first = (await heard(page))[0])).toBeGreaterThan(0);
+      return first;
+    };
+    const bump = await next();
+    // Back at the start, with time to jump before the next plant.
+    await expect.poll(async () => (await round(page)).phase).toBe('running');
+    await page.keyboard.press('Space');
+    const jump = await next();
+    await reachRainbow(page);
+    const win = await next();
+    for (const sound of [tap, collect, bump, jump, win]) expect(sound).toBeGreaterThan(0);
+    expect(new Set([tap, collect, bump, jump, win]).size).toBe(5);
   });
 
   test('mute silences everything at once and is kept after reloading', async ({ page, site }) => {
@@ -127,7 +128,7 @@ test.describe('sound', () => {
   test('a browser without audio plays on', async ({ page, site }) => {
     await page.addInitScript(() => Reflect.deleteProperty(window, 'AudioContext'));
     await openAndPlay(page, site);
-    await finishRound(page, game.winningScore);
+    await finishRound(page, game.highScore);
     await expect(page.getByRole('heading', { name: words.won })).toBeVisible();
   });
 });
@@ -173,7 +174,7 @@ test.describe('changing screens', () => {
     await named(page, words.play).click();
     await expect(named(page, words.pause)).toBeVisible();
     expect(await log(page)).toEqual({ times: [], screens: 1 });
-    await finishRound(page, game.winningScore);
+    await finishRound(page, game.highScore);
     await expect(named(page, words.playAgain)).toBeVisible();
     expect((await log(page)).times).toEqual([]);
   });
@@ -213,11 +214,11 @@ test.describe('reading aloud', () => {
     await named(page, words.carryOn).click();
     expect(await spoken(page)).toBe('(stopped)');
 
-    await finishRound(page, game.winningScore);
+    await finishRound(page, game.highScore);
     await expect(named(page, words.playAgain)).toBeVisible();
     await settled(page);
     await named(page, 'Read aloud').click();
-    expect(await spoken(page)).toContain(game.scoreWords(game.winningScore));
+    expect(await spoken(page)).toContain(game.scoreWords(game.highScore));
 
     await named(page, words.bonus).click();
     expect(await spoken(page)).toBe('(stopped)');
@@ -241,8 +242,8 @@ test.describe('reading aloud', () => {
 
 test('the maths bonus adds a point for each right answer', async ({ page, site }) => {
   await openAndPlay(page, site);
-  await finishRound(page, game.losingScore);
-  await expect(page.getByRole('heading', { name: words.lost })).toBeVisible();
+  await finishRound(page, game.lowScore);
+  await expect(page.getByRole('heading', { name: words.won })).toBeVisible();
   await settled(page);
   await named(page, words.bonus).click();
   const dialog = page.getByRole('dialog');
@@ -261,7 +262,7 @@ test('the maths bonus adds a point for each right answer', async ({ page, site }
     await answer(true);
   }
   await dialog.getByRole('button', { name: 'Finish' }).click();
-  await expect(page.getByRole('heading', { name: words.won })).toBeVisible();
+  await expect(page.getByRole('img', { name: words.found(game.lowScore + 3) })).toBeVisible();
   await expect(page.getByText(words.bonusDone(3))).toBeVisible();
   await expect(named(page, words.playAgain)).toBeFocused();
   await expect(named(page, words.bonus)).toHaveCount(0);

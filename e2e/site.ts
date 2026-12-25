@@ -103,3 +103,16 @@ export async function openAndPlay(page: Page, site: Site): Promise<void> {
   await settled(page);
   await expect.poll(() => isPaused(page)).toBe(false);
 }
+
+/** The colour on screen at a point, as #rrggbb. */
+export async function colorAt(page: Page, x: number, y: number): Promise<string> {
+  const picture = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64');
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    return `#${[...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
+  }, picture);
+}

@@ -1,22 +1,9 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { words } from '../src/ui/words.ts';
-import { finishRound, game, isPaused, round } from './game.ts';
-import { expect, named, openAndPlay, settled, test } from './site.ts';
-
-/** The colour on screen at a point, as #rrggbb. */
-async function colorAt(page: Page, x: number, y: number): Promise<string> {
-  const picture = (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64');
-  return page.evaluate(async (data) => {
-    const image = new Image();
-    image.src = `data:image/png;base64,${data}`;
-    await image.decode();
-    const context = document.createElement('canvas').getContext('2d')!;
-    context.drawImage(image, 0, 0);
-    return `#${[...context.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((part) => part.toString(16).padStart(2, '0')).join('')}`;
-  }, picture);
-}
+import { finishRound, game, isPaused } from './game.ts';
+import { colorAt, expect, named, openAndPlay, settled, test } from './site.ts';
 
 test('one change to the primary colour changes the menus and the game', async ({ page, site }) => {
   const changed = '#a0307f';
@@ -28,12 +15,9 @@ test('one change to the primary colour changes the menus and the game', async ({
   });
   await openAndPlay(page, site);
   await expect
-    .poll(async () => {
-      const { playerX } = await round(page);
-      return colorAt(page, Math.round(playerX + game.primarySpot.x), game.primarySpot.y);
-    })
+    .poll(() => colorAt(page, game.primarySpot.x, game.primarySpot.y))
     .toBe(changed);
-  await finishRound(page, game.losingScore);
+  await finishRound(page, game.lowScore);
   await expect(named(page, words.bonus)).toHaveCSS('background-color', 'rgb(160, 48, 127)');
 });
 
@@ -61,7 +45,7 @@ test('every button is at least 64 by 64 at 1024x576', async ({ page, site }) => 
   await named(page, words.pause).click();
   await check(5);
   await named(page, words.carryOn).click();
-  await finishRound(page, game.losingScore);
+  await finishRound(page, game.lowScore);
   await expect(named(page, words.bonus)).toBeVisible();
   await check(5);
   await named(page, words.bonus).click();
@@ -113,7 +97,7 @@ test('nothing on any screen overlaps, is cut off or runs off the edge', async ({
   await named(page, words.pause).click();
   await check('paused');
   await named(page, words.carryOn).click();
-  await finishRound(page, game.losingScore);
+  await finishRound(page, game.lowScore);
   await expect(named(page, words.playAgain)).toBeVisible();
   await check('the end');
   await named(page, words.bonus).click();
@@ -125,7 +109,7 @@ test('nothing on any screen overlaps, is cut off or runs off the edge', async ({
   await page.keyboard.press('Escape');
   await named(page, words.leave).click();
   await expect(page.getByText(words.notKept)).toBeVisible();
-  await expect(page.getByText(words.best(game.losingScore))).toBeVisible();
+  await expect(page.getByText(words.best(game.lowScore))).toBeVisible();
   await check('the title');
 });
 

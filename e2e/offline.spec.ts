@@ -14,16 +14,16 @@ const ready = (page: Page) =>
 
 test('starts with no network after its first run', async ({ page, site }) => {
   await openAndPlay(page, site);
-  await finishRound(page, game.winningScore);
+  await finishRound(page, game.highScore);
   await expect(named(page, words.playAgain)).toBeVisible();
   expect(await ready(page)).toBe(1);
 
   await site.stop();
   await openAndPlay(page, site);
-  await finishRound(page, game.losingScore);
+  await finishRound(page, game.lowScore);
   await expect(named(page, words.playAgain)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(words.best(game.winningScore))).toBeVisible();
+  await expect(page.getByText(words.best(game.highScore))).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('font-family', /Fredoka/);
   expect(await page.evaluate(() => document.fonts.check('32px "Fredoka Variable"'))).toBe(true);
 });
@@ -46,7 +46,7 @@ function makeNextVersion(next: string): void {
 
 test('gets a new version at the next launch, and keeps saved progress', async ({ page, site }, info) => {
   await openAndPlay(page, site);
-  await finishRound(page, game.winningScore);
+  await finishRound(page, game.highScore);
   await expect(named(page, words.playAgain)).toBeVisible();
   await ready(page);
 
@@ -57,7 +57,7 @@ test('gets a new version at the next launch, and keeps saved progress', async ({
   await page.goto('about:blank');
   await page.goto(site.url('my-game'));
   await expect(page.getByText('This is the new version!')).toBeVisible();
-  await expect(page.getByText(words.best(game.winningScore))).toBeVisible();
+  await expect(page.getByText(words.best(game.highScore))).toBeVisible();
 
   // The old files are cleared away, and the new version works offline too.
   await expect.poll(() => page.evaluate(() => caches.keys())).toEqual([`${game.id}:next`]);

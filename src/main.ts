@@ -1,10 +1,14 @@
+import Phaser from 'phaser';
 import { gameConfig } from './game.config.ts';
 import { createKit } from './kit/kit.ts';
 import { keepOffline } from './kit/offline.ts';
 import { createPhaserGame } from './kit/phaser-game.ts';
-import { hasWon, RULES } from './logic/catch.ts';
-import { addRound, progressSave, raiseBest } from './logic/progress.ts';
-import { PlayScene, type PlayEvents } from './scenes/play-scene.ts';
+import type { Round } from './logic/dash.ts';
+import { LEVEL } from './logic/level.ts';
+import { addRound, pickRunner, progressSave, raiseBest } from './logic/progress.ts';
+import { findRunner } from './logic/runners.ts';
+import { loadPictures } from './runner-art.ts';
+import { PlayScene, type PlayOptions } from './scenes/play-scene.ts';
 import { sounds } from './sounds.ts';
 import { theme } from './theme.ts';
 import { endScreen, type Ending } from './ui/end-screen.ts';
@@ -14,7 +18,6 @@ import { openPauseDialog } from './ui/pause-dialog.ts';
 import { titleScreen } from './ui/title-screen.ts';
 
 const PLAY = 'play';
-const { goal } = RULES;
 
 /** Whether a round is under way. A paused round still is. */
 let playing = false;
@@ -35,6 +38,7 @@ const kit = createKit({
 });
 const { screens, dialogs, readAloud, save, sound } = kit;
 
+const pictures = await loadPictures();
 game = await createPhaserGame({
   stage: kit.stage,
   width: gameConfig.width,
@@ -49,10 +53,11 @@ function showTitle(): void {
     game!.scene.stop(PLAY);
     return titleScreen({
       title: gameConfig.title,
-      goal,
+      runner: findRunner(save.data.runner),
       bestScore: save.data.bestScore,
       kept: save.kept,
       readAloud,
+      onPick: (runner) => save.update((progress) => pickRunner(progress, runner)),
       onPlay: showPlay,
     });
   });
@@ -72,17 +77,27 @@ function showPlay(): void {
         },
       });
     });
-    const events: PlayEvents = {
-      onCatch: (score) => {
-        screen.setScore(score);
-        sound.play('collect');
+    const options: PlayOptions = {
+      runner: findRunner(save.data.runner),
+      pictures,
+      events: {
+        onJump: () => {
+          screen.hideHint();
+          sound.play('jump');
+        },
+        onGem: (score) => {
+          screen.setScore(score);
+          sound.play('collect');
+        },
+        onBump: () => sound.play('tryAgain'),
+        onProgress: screen.setProgress,
+        onFinish: () => sound.play('win'),
+        onOver: showEnd,
       },
-      onTime: screen.setTime,
-      onOver: showEnd,
     };
     playing = true;
-    game!.scene.start(PLAY, events);
-    // The first star waits until the screen can be seen, and for as long as
+    game!.scene.start(PLAY, options);
+    // The runner waits until the screen can be seen, and for as long as
     // anything else, such as an iPad held upright, is holding the game.
     game!.scene.pause(PLAY);
     const letGo = kit.hold.take();
@@ -90,17 +105,17 @@ function showPlay(): void {
   });
 }
 
-function showEnd(score: number): void {
+function showEnd({ score, bumps }: Round): void {
   playing = false;
   let ending: Ending = {
-    won: hasWon(score),
+    runner: findRunner(save.data.runner),
     score,
-    goal,
+    everyGem: score >= LEVEL.gems.length,
+    noBumps: bumps === 0,
     newBest: score > save.data.bestScore,
     bonus: null,
   };
   save.update((progress) => addRound(progress, score));
-  sound.play(ending.won ? 'win' : 'tryAgain');
 
   screens.show(() => {
     const screen = endScreen(ending, {
@@ -115,12 +130,10 @@ function showEnd(score: number): void {
           onFinish: ({ right }) => {
             if (right === 0) return;
             const total = ending.score + right;
-            if (hasWon(total) && !ending.won) sound.play('win');
             ending = {
               ...ending,
               bonus: right,
               score: total,
-              won: hasWon(total),
               newBest: ending.newBest || total > save.data.bestScore,
             };
             save.update((progress) => raiseBest(progress, total));
@@ -133,7 +146,22 @@ function showEnd(score: number): void {
   });
 }
 
+/**
+ * Draws the scene once behind the title screen. The first drawing of all takes
+ * a while to get ready, and would otherwise hold up the first press of Play.
+ */
+function warmUp(): void {
+  const nothing = () => undefined;
+  const events = { onJump: nothing, onGem: nothing, onBump: nothing, onProgress: nothing, onFinish: nothing, onOver: nothing };
+  game!.scene.start(PLAY, { runner: findRunner(save.data.runner), pictures, events } satisfies PlayOptions);
+  game!.scene.pause(PLAY);
+  game!.events.once(Phaser.Core.Events.POST_RENDER, () => {
+    if (!playing) game!.scene.stop(PLAY);
+  });
+}
+
 showTitle();
+warmUp();
 keepOffline();
 
 // Lets the browser tests in e2e/ look inside. Left out of the real build.

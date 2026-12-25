@@ -7,21 +7,31 @@
  */
 export const theme = {
   colors: {
-    // A game adds its own colours for its scene to this list, such as snow.
     /** Text on light panels, and the darkest outlines. */
-    ink: '#221c44',
-    /** Panels, and text on top of dark or coloured areas. */
-    panel: '#fffaf0',
-    /** The main button on a screen, and the player. */
-    primary: '#6a3fd4',
+    ink: '#2b1a3d',
+    /** Panels, text on top of dark or coloured areas, and the cut-paper edge round everything in the scene. */
+    panel: '#fff6e6',
+    /** The main button on a screen, and the path the runner runs on. */
+    primary: '#6f3596',
     /** Start, carry on, correct. */
-    go: '#12784f',
+    go: '#0f7550',
     /** Stop, leave. */
     stop: '#b8323e',
-    /** Things to collect, progress, and the keyboard-focus ring. */
+    /** Flags that have been reached, progress, and the keyboard-focus ring. */
     highlight: '#ffc53d',
     /** Behind the menus. Light words sit on it, so it stays dark. */
-    background: '#1b2260',
+    background: '#3a1d57',
+
+    // The scene: an evening made of cut paper. Purple is safe to run on, green
+    // is prickly, blue is wet, and pink is for collecting.
+    sky: '#ffd9ac',
+    farHill: '#ffbd92',
+    nearHill: '#f4937f',
+    pebble: '#5a2780',
+    block: '#9a63c2',
+    plant: '#17805a',
+    water: '#3b9fe0',
+    gem: '#e0246f',
   },
   font: {
     family: "'Fredoka Variable', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif",
